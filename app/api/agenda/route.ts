@@ -73,6 +73,7 @@ export async function GET(req: NextRequest) {
         const inicio    = searchParams.get("inicio")    ?? ""
         const fim       = searchParams.get("fim")       ?? ""
         const idUsuario = searchParams.get("idUsuario") ?? ""
+        if (!idUsuario) return NextResponse.json({ error: "Profissional não informado." }, { status: 400 })
         const raw       = await getAgendaByUsuario(inicio, fim, idUsuario)
         const normalized = Array.isArray(raw) ? raw.map(normalizeMedXAppointment) : []
         return NextResponse.json(normalized)

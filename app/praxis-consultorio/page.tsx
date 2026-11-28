@@ -81,7 +81,7 @@ export default function PraxisConsultorioPage() {
           </Panel>
           <figure className="space-y-2">
             <Panel as="div" className="overflow-hidden !p-0">
-              <Image src="/screenshots/copiloto.png" alt="Ilustração do Copiloto de Consulta, com dados de exemplo" width={1600} height={1000} className="block h-auto w-full" unoptimized />
+              <Image src="/screenshots/copiloto.png" alt="Ilustração do Copiloto de Consulta, com dados de exemplo" width={1600} height={900} className="block h-auto w-full" unoptimized />
             </Panel>
             <figcaption className="text-[13px] text-px-muted">Ilustração com dados fictícios.</figcaption>
           </figure>

@@ -53,13 +53,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     if (!contaAberta) return
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setContaAberta(false) }
-    const onDown = (e: MouseEvent) => { if (contaRef.current && !contaRef.current.contains(e.target as Node)) setContaAberta(false) }
+    // pointerdown cobre mouse e toque; no iOS o mousedown não dispara em áreas sem ação.
+    const onDown = (e: Event) => { if (contaRef.current && !contaRef.current.contains(e.target as Node)) setContaAberta(false) }
     document.addEventListener("keydown", onKey)
-    document.addEventListener("mousedown", onDown)
-    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onDown) }
+    document.addEventListener("pointerdown", onDown)
+    document.addEventListener("touchstart", onDown, { passive: true })
+    return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onDown); document.removeEventListener("touchstart", onDown) }
   }, [contaAberta])
 
   React.useEffect(() => { setContaAberta(false) }, [pathname])
+  const search = typeof window !== "undefined" ? window.location.search : ""
+  React.useEffect(() => { setContaAberta(false) }, [search])
 
   const groups = React.useMemo(
     () => NAV_GROUPS.map(g => ({ ...g, items: g.items.map(i => (i.href === "/crm" && naoLidos > 0 ? { ...i, count: naoLidos } : i)) })),
@@ -80,7 +84,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {iniciais(perfil?.nome, user?.email)}
       </button>
       {contaAberta ? (
-        <div className="px px-glass-strong absolute bottom-[58px] right-0 w-[260px] rounded-px-panel p-3 shadow-[0_10px_30px_rgba(20,20,20,0.16)]">
+        <div className="px px-menu absolute bottom-[58px] right-0 z-50 w-[260px] max-w-[calc(100vw-24px)] rounded-px-panel p-3"
+          onClick={e => { if ((e.target as HTMLElement).closest("a")) setContaAberta(false) }}>
           <div className="px-3 pb-2 pt-1">
             <div className="truncate text-[13px] font-semibold text-px-ink">{perfil?.nome ?? user?.email?.split("@")[0] ?? "Minha conta"}</div>
             <div className="truncate text-[11.5px] text-px-muted">{perfil?.especialidade ?? user?.email ?? ""}</div>

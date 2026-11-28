@@ -17,10 +17,10 @@ export async function GET() {
   ])
 
   const comConsulta = new Set(
-    (historico ?? []).map(h => (h.paciente_nome as string).toLowerCase().trim())
+    (historico ?? []).map(h => String(h.paciente_nome ?? "").toLowerCase().trim()).filter(Boolean)
   )
   const count = (pacientes ?? []).filter(
-    p => !comConsulta.has((p.nome as string).toLowerCase().trim())
+    p => !comConsulta.has(String(p.nome ?? "").toLowerCase().trim())
   ).length
 
   return NextResponse.json({ count })

@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
       .from("memoria_clinica")
       .select("*")
       .eq("user_id", auth.userId)
-      .order("criado_em", { ascending: false })
+      .order("created_at", { ascending: false })
 
     if (tipo !== "all") q.eq("tipo", tipo)
 

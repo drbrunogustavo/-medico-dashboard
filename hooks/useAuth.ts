@@ -25,7 +25,7 @@ export function useAuth() {
 
     supabase.auth.getSession().then(({ data: { session } }: { data: { session: Session | null } }) => {
       setState({ user: session?.user ?? null, loading: false })
-    })
+    }).catch(() => setState({ user: null, loading: false }))
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event: AuthChangeEvent, session: Session | null) => {

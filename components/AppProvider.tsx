@@ -39,7 +39,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const fetchMe = useCallback(async () => {
     try {
-      const res = await fetch("/api/me")
+      const res = await fetch("/api/me", { signal: AbortSignal.timeout(10000) })
       if (!res.ok) {
         // 401 is expected when logged out — not an error worth surfacing
         if (res.status !== 401) setError(`/api/me retornou ${res.status}`)
@@ -61,12 +61,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let mounted = true
 
     // Initial load: validate session + fetch perfil/plano
+    // Rede lenta ou falha não pode deixar as telas em "Carregando" para sempre.
+    const limite = setTimeout(() => { if (mounted) setLoading(false) }, 8000)
     supabase.auth.getUser().then(async ({ data: { user: u } }: { data: { user: User | null } }) => {
       if (!mounted) return
       setUser(u)
       if (u) await fetchMe()
-      if (mounted) setLoading(false)
-    })
+    }).catch(() => {}).finally(() => { clearTimeout(limite); if (mounted) setLoading(false) })
 
     // Keep auth in sync — re-fetch data when session changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {

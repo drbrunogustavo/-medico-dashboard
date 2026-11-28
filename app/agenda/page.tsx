@@ -290,11 +290,12 @@ export default function AgendaPage() {
         if (uRes.ok) {
           const u = await uRes.json()
           if (Array.isArray(u)) {
+            // O MedX devolve { IddoUsuario, Usuario }. Os demais nomes ficam como reserva.
             setUsuarios(u.map((x: Record<string, unknown>) => ({
-              id:   String(x.Id ?? x.id ?? x.IdUsuario ?? x.idUsuario ?? ""),
-              nome: String(x.Nome ?? x.nome ?? x.nomeUsuario ?? x.NomeUsuario ?? x.id ?? ""),
               ...x,
-            })))
+              id:   String(x.IddoUsuario ?? x.Id ?? x.id ?? x.IdUsuario ?? x.idUsuario ?? ""),
+              nome: String(x.Usuario ?? x.Nome ?? x.nome ?? x.nomeUsuario ?? x.NomeUsuario ?? ""),
+            })).filter(x => x.id !== "" && x.nome !== ""))
           }
         }
         if (sRes.ok) {

@@ -24,11 +24,12 @@ interface PlanoIA {
 interface MetasMes {
   meta_faturamento:      number
   meta_novos_pacientes:  number
-  meta_conteudos:        number
+  meta_consultas_mes:    number
   meta_leads:            number
   realizado_faturamento: number
   realizado_pacientes:   number
   realizado_consultas:   number
+  realizado_leads:       number
 }
 
 interface Objetivo90 {
@@ -49,10 +50,10 @@ function situacao(p: number): { label: string; tone: "ok" | "warn" | "danger" } 
 const areaCls = "w-full resize-none rounded-px-ctl border border-px-line bg-white px-3.5 py-2.5 text-[13.5px] text-px-ink placeholder:text-px-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-px-ink/40"
 
 const LINHAS = [
-  { label: "Faturamento", meta: "meta_faturamento",     real: "realizado_faturamento" },
-  { label: "Pacientes",   meta: "meta_novos_pacientes", real: "realizado_pacientes"   },
-  { label: "Consultas",   meta: "meta_conteudos",       real: "realizado_consultas"   },
-  { label: "Leads",       meta: "meta_leads",           real: "realizado_consultas"   },
+  { label: "Faturamento", meta: "meta_faturamento",     real: "realizado_faturamento", auto: false },
+  { label: "Pacientes",   meta: "meta_novos_pacientes", real: "realizado_pacientes",   auto: false },
+  { label: "Consultas",   meta: "meta_consultas_mes",   real: "realizado_consultas",   auto: false },
+  { label: "Leads",       meta: "meta_leads",           real: "realizado_leads",       auto: true  },
 ] as const
 
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"]
@@ -142,7 +143,8 @@ export default function MetasPage() {
         fetch("/api/metas", {
           method:  "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(next),
+          // realizado_leads é calculado no servidor a partir do CRM; não é enviado.
+          body: JSON.stringify({ ...next, realizado_leads: undefined }),
         })
           .then(r => { if (!r.ok) throw new Error(); setSaveErro(false) })
           .catch(() => setSaveErro(true))
@@ -263,7 +265,7 @@ export default function MetasPage() {
                             <PxInput type="number" inputMode="decimal" min={0} aria-label={`Meta de ${row.label.toLowerCase()}`} value={m || ""} onChange={e => updateMetas(row.meta, Number(e.target.value) || 0)} className="h-9 w-28" />
                           </td>
                           <td className="py-2.5 pr-3">
-                            <PxInput type="number" inputMode="decimal" min={0} aria-label={`Realizado de ${row.label.toLowerCase()}`} value={r || ""} onChange={e => updateMetas(row.real, Number(e.target.value) || 0)} className="h-9 w-28" />
+                            <PxInput type="number" inputMode="decimal" min={0} aria-label={`Realizado de ${row.label.toLowerCase()}`} value={r || ""} readOnly={row.auto} title={row.auto ? "Calculado a partir dos leads criados no CRM neste mês" : undefined} onChange={e => { if (!row.auto) updateMetas(row.real, Number(e.target.value) || 0) }} className="h-9 w-28" />
                           </td>
                           <td className="py-2.5">
                             <div className="flex items-center gap-2">

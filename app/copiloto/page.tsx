@@ -30,11 +30,14 @@ interface CopilotoResult {
   followup?:           string | FollowupMessages
   conteudo?:           string
   prontuario?:         string
+  historico_id?:       string | null
   error?:              string
 }
 
 interface HistoricoEntry {
   id:            string
+  paciente_id?:  string | null
+  medx_enviado_em?: string | null
   paciente_nome: string | null
   tipo_consulta: string | null
   relato:        string
@@ -356,8 +359,13 @@ function CopilotoContent() {
   const [checkedExames,     setCheckedExames]     = useState<Set<number>>(new Set())
 
   // MedX
-  const [sendingMedx,      setSendingMedx]      = useState(false)
-  const [confirmandoMedx,  setConfirmandoMedx]  = useState(false)
+  const [salvando,         setSalvando]         = useState(false)
+  const [historicoId,      setHistoricoId]      = useState<string | null>(null)
+  const [medxEnviadoEm,    setMedxEnviadoEm]    = useState<string | null>(null)
+  const [medxPendente,     setMedxPendente]     = useState(false)
+  const [salvoEm,          setSalvoEm]          = useState<string | null>(null)
+  const rascunhoPronto = useRef(false)
+  const rascunhoExiste = useRef(false)
   const [prontuarioBlocos, setProntuarioBlocos] = useState<ProntuarioBloco[] | null>(null)
   const [editedProntuario, setEditedProntuario] = useState<Record<string, string>>({})
 
@@ -415,7 +423,6 @@ function CopilotoContent() {
     setEditedPlano(result?.plano ?? "")
     setEditedOrientacoes(result?.orientacoes ?? "")
     setCheckedExames(new Set())
-    setConfirmandoMedx(false)
     if (result?.prontuario) {
       const blocos = parseProntuario(result.prontuario)
       setProntuarioBlocos(blocos)
@@ -510,10 +517,53 @@ function CopilotoContent() {
     setRelato(entry.relato)
     if (entry.tipo_consulta) setTipoConsulta(entry.tipo_consulta)
     setQuery(entry.paciente_nome ?? "")
-    setPatient(null)
+    setPatient(entry.paciente_id ? { Id: entry.paciente_id, Nome: entry.paciente_nome ?? undefined } : null)
+    setHistoricoId(entry.id); setMedxEnviadoEm(entry.medx_enviado_em ?? null); setMedxPendente(false); setSalvoEm(null)
     setShowHistorico(false)
     setCids([])
   }
+
+  // Rascunho do relato: recupera ao abrir e guarda enquanto o médico escreve (só na Praxis).
+  useEffect(() => {
+    let ativo = true
+    ;(async () => {
+      try {
+        const res = await fetch("/api/copiloto?rascunho=1")
+        const d = res.ok ? await res.json() as { relato?: string; dados?: string; tipo_consulta?: string | null; paciente_id?: string | null; paciente_nome?: string | null } | null : null
+        if (ativo && d && (d.relato?.trim() || d.dados?.trim())) {
+          rascunhoExiste.current = true
+          setRelato(prev => prev || d.relato || "")
+          setDados(prev => prev || d.dados || "")
+          if (d.tipo_consulta) setTipoConsulta(d.tipo_consulta)
+          if (d.paciente_id && !pacienteIdParam) {
+            setPatient({ Id: d.paciente_id, Nome: d.paciente_nome ?? undefined })
+            setQuery(d.paciente_nome ?? "")
+          }
+          showToast("Rascunho do relato recuperado.")
+        }
+      } catch (e) { console.error("[copiloto] rascunho:", e) }
+      finally { if (ativo) rascunhoPronto.current = true }
+    })()
+    return () => { ativo = false }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (!rascunhoPronto.current || phase !== "idle") return
+    const vazio = !relato.trim() && !dados.trim()
+    if (vazio && !rascunhoExiste.current) return
+    const t = setTimeout(() => {
+      fetch("/api/copiloto?action=rascunho", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          relato, dados, tipoConsulta,
+          pacienteId:   patient ? getPacId(patient) || undefined : undefined,
+          nomePaciente: patient ? getPacNome(patient) : undefined,
+        }),
+      }).then(r => { if (r.ok) rascunhoExiste.current = !vazio }).catch(() => {})
+    }, 1500)
+    return () => clearTimeout(t)
+  }, [relato, dados, tipoConsulta, patient, phase])
 
   // Paciente vindo pela URL
   useEffect(() => {
@@ -599,6 +649,8 @@ function CopilotoContent() {
         return
       }
       setResult(data); setPhase("done"); setCids([])
+      setHistoricoId(data.historico_id ?? null); setMedxEnviadoEm(null); setMedxPendente(false); setSalvoEm(null)
+      rascunhoExiste.current = false
       fetchHistorico()
       if (data.resumo) {
         setLoadingCids(true)
@@ -622,23 +674,32 @@ function CopilotoContent() {
     ? prontuarioBlocos.map(b => `${b.label.toUpperCase()}:\n${editedProntuario[b.key] ?? b.content}`).join("\n\n")
     : result?.prontuario ?? ""
 
-  const enviarMedx = async () => {
-    if (!textoProntuario) return
-    const idPaciente = patient ? getPacId(patient) : ""
-    if (!idPaciente) { showToast("Selecione um paciente para enviar ao MedX.", "error"); return }
-    setSendingMedx(true)
+  const salvar = async () => {
+    if (!historicoId) { showToast("Esta consulta não foi gravada ao gerar. Gere a documentação de novo para salvar.", "error"); return }
+    setSalvando(true)
     try {
-      const res = await fetch("/api/copiloto?action=prontuario", {
+      const res = await fetch("/api/copiloto?action=salvar", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prontuario: textoProntuario, idPaciente }),
+        body: JSON.stringify({
+          historicoId,
+          idPaciente: patient ? getPacId(patient) || undefined : undefined,
+          resultado: { resumo: editedResumo, plano: editedPlano, orientacoes: editedOrientacoes, prontuario: textoProntuario },
+        }),
       })
-      const data = await res.json().catch(() => null)
-      if (!res.ok || (data as { error?: string } | null)?.error) throw new Error(msgDoServidor(res.status, data, "Não foi possível enviar ao MedX."))
-      showToast("Prontuário enviado ao MedX.")
-      setConfirmandoMedx(false)
+      const data = await res.json().catch(() => null) as { error?: string; medx?: string; medx_enviado_em?: string | null } | null
+      if (!res.ok || !data || data.error) throw new Error(msgDoServidor(res.status, data, "Não foi possível salvar agora."))
+      setSalvoEm(new Date().toISOString())
+      setMedxEnviadoEm(data.medx_enviado_em ?? null)
+      setMedxPendente(data.medx === "erro")
+      if (data.medx === "enviado") showToast("Salvo na Praxis e gravado no MedX.")
+      else if (data.medx === "ja_enviado") showToast("Salvo na Praxis. O MedX já tinha este prontuário e não foi alterado.")
+      else if (data.medx === "sem_paciente") showToast("Salvo na Praxis. Selecione o paciente para gravar também no MedX.", "error")
+      else if (data.medx === "erro") showToast("Salvo na Praxis, mas o MedX não respondeu. Clique em Salvar de novo para tentar só o MedX.", "error")
+      else showToast("Salvo na Praxis.")
+      fetchHistorico()
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "Não foi possível enviar ao MedX.", "error")
-    } finally { setSendingMedx(false) }
+      showToast(e instanceof Error ? e.message : "Não foi possível salvar agora.", "error")
+    } finally { setSalvando(false) }
   }
 
   async function enviarWhatsApp(msg: string, dia: Dia): Promise<boolean> {
@@ -666,6 +727,7 @@ function CopilotoContent() {
     setCheckedExames(new Set())
     setProntuarioBlocos(null); setEditedProntuario({})
     setCids([]); setLoadingCids(false)
+    setHistoricoId(null); setMedxEnviadoEm(null); setMedxPendente(false); setSalvoEm(null)
   }
 
   const openDocumento = async (tipo: "carta" | "atestado") => {
@@ -1005,16 +1067,16 @@ function CopilotoContent() {
                     extra={
                       <div className="flex flex-wrap items-center gap-2">
                         <CopyButton text={textoProntuario} />
-                        {confirmandoMedx ? (
-                          <>
-                            <PxButton size="sm" loading={sendingMedx} leftIcon={Send} onClick={enviarMedx}>Confirmar envio</PxButton>
-                            <PxButton size="sm" variant="quiet" disabled={sendingMedx} onClick={() => setConfirmandoMedx(false)}>Cancelar</PxButton>
-                          </>
-                        ) : <PxButton size="sm" variant="secondary" leftIcon={Send} onClick={() => setConfirmandoMedx(true)}>Enviar para o MedX</PxButton>}
+                        <PxButton size="sm" loading={salvando} leftIcon={Check} onClick={salvar}>Salvar</PxButton>
                       </div>
                     }
                   >
-                    {confirmandoMedx && <p className="text-[12.5px] text-px-muted">{patient ? `O prontuário será gravado no MedX de ${getPacNome(patient)}.` : "Selecione um paciente antes de enviar."}</p>}
+                    <p role="status" className="text-[12.5px] text-px-muted">
+                      {medxEnviadoEm ? `Gravado no MedX em ${fmtDate(medxEnviadoEm)}. Mudanças novas ficam só na Praxis.`
+                        : medxPendente ? "Salvo na Praxis. O MedX não respondeu: clique em Salvar para tentar de novo."
+                        : salvoEm ? "Salvo na Praxis."
+                        : patient ? `Salvar grava na Praxis e no MedX de ${getPacNome(patient)}.` : "Selecione um paciente para o Salvar gravar também no MedX. Sem paciente, grava só na Praxis."}
+                    </p>
                     {prontuarioBlocos ? (
                       <div className="space-y-3">
                         {prontuarioBlocos.map(bloco => (

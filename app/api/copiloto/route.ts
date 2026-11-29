@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { checkAuth } from "@/lib/auth-check"
 import { createSupabaseServerClient } from "@/lib/supabase-server"
-import { inserirProntuario, getPacienteById } from "@/lib/medx"
+import { getMedxClientForUser, getPacienteById } from "@/lib/medx"
 import { AI_MODEL } from "@/lib/ai-config"
 import { getAnthropicClient, captureAnthropicError } from "@/lib/anthropic"
 import { logAiUsage } from "@/lib/log-ai-usage"
@@ -60,15 +60,29 @@ function errMsg(e: unknown): string {
 
 // ── GET: fetch history ────────────────────────────────────────────────────────
 
-export async function GET(_req: NextRequest) {
+export async function GET(req: NextRequest) {
   const auth = await checkAuth()
   if (!auth.authenticated) return auth.response
 
   try {
     const supabase = createSupabaseServerClient()
+
+    if (req.nextUrl.searchParams.get("rascunho")) {
+      const { data, error } = await supabase
+        .from("copiloto_rascunhos")
+        .select("paciente_id, paciente_nome, tipo_consulta, relato, dados, updated_at")
+        .eq("user_id", auth.userId)
+        .maybeSingle()
+      if (error) {
+        console.error("[api/copiloto GET rascunho]", error.message)
+        return NextResponse.json({ error: "Erro ao processar solicitação" }, { status: 500 })
+      }
+      return NextResponse.json(data ?? null)
+    }
+
     const { data, error } = await supabase
       .from("copiloto_historico")
-      .select("id, paciente_nome, tipo_consulta, relato, resultado, created_at")
+      .select("id, paciente_id, paciente_nome, tipo_consulta, relato, resultado, created_at, medx_enviado_em, salvo_em")
       .eq("user_id", auth.userId)
       .order("created_at", { ascending: false })
       .limit(10)
@@ -117,7 +131,7 @@ export async function DELETE(req: NextRequest) {
   }
 }
 
-// ── POST: generate or send to MedX ───────────────────────────────────────────
+// ── POST: gerar, salvar (Praxis + MedX) ou guardar rascunho ───────────────────────────────────────────
 
 const curto = (v: unknown, max: number): string | undefined =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined
@@ -133,15 +147,98 @@ export async function POST(req: NextRequest) {
   const action = req.nextUrl.searchParams.get("action") ?? "gerar"
 
   try {
-    if (action === "prontuario") {
-      const bodyP = await req.json().catch(() => null) as Record<string, unknown> | null
-      const prontuario = curto(bodyP?.prontuario, 20000)
-      const idPaciente = curto(bodyP?.idPaciente, 60)
-      if (!prontuario || !idPaciente)
-        return NextResponse.json({ error: "prontuario e idPaciente obrigatórios" }, { status: 400 })
+    if (action === "rascunho") {
+      const b = await req.json().catch(() => null) as Record<string, unknown> | null
+      const relato = typeof b?.relato === "string" ? b.relato.slice(0, 20000) : ""
+      const dados  = typeof b?.dados  === "string" ? b.dados.slice(0, 8000)   : ""
+      const sb = createSupabaseServerClient()
+      if (!relato.trim() && !dados.trim()) {
+        await sb.from("copiloto_rascunhos").delete().eq("user_id", auth.userId)
+        return NextResponse.json({ ok: true })
+      }
+      const { error } = await sb.from("copiloto_rascunhos").upsert({
+        user_id:       auth.userId,
+        paciente_id:   curto(b?.pacienteId, 60) ?? null,
+        paciente_nome: curto(b?.nomePaciente, 120) ?? null,
+        tipo_consulta: curto(b?.tipoConsulta, 60) ?? null,
+        relato,
+        dados,
+        updated_at:    new Date().toISOString(),
+      }, { onConflict: "user_id" })
+      if (error) {
+        console.error("[api/copiloto rascunho]", error.message)
+        return NextResponse.json({ error: "Não foi possível guardar o rascunho." }, { status: 500 })
+      }
+      return NextResponse.json({ ok: true })
+    }
 
-      const data = await inserirProntuario(prontuario, idPaciente)
-      return NextResponse.json({ ok: true, data })
+    if (action === "salvar") {
+      // Um clique grava na Praxis e no MedX. A Praxis sempre vem primeiro e nunca se perde se o MedX falhar.
+      const b = await req.json().catch(() => null) as Record<string, unknown> | null
+      const historicoId = curto(b?.historicoId, 60)
+      if (!historicoId) return NextResponse.json({ error: "Consulta não encontrada para salvar." }, { status: 400 })
+      const edits = (b?.resultado && typeof b.resultado === "object" ? b.resultado : {}) as Record<string, unknown>
+      const idPacienteBody = curto(b?.idPaciente, 60)
+
+      const sb = createSupabaseServerClient()
+      const { data: row, error: errRow } = await sb
+        .from("copiloto_historico")
+        .select("id, paciente_id, resultado, medx_enviado_em")
+        .eq("id", historicoId).eq("user_id", auth.userId)
+        .maybeSingle()
+      if (errRow || !row) return NextResponse.json({ error: "Consulta não encontrada." }, { status: 404 })
+
+      const resultado = { ...((row.resultado ?? {}) as Record<string, unknown>) }
+      for (const k of ["resumo", "plano", "orientacoes", "prontuario"] as const) {
+        const v = curto(edits[k], 20000)
+        if (v !== undefined) resultado[k] = v
+      }
+      const idPaciente = idPacienteBody ?? (row.paciente_id as string | null) ?? ""
+
+      const agora = new Date().toISOString()
+      const { error: errUp } = await sb
+        .from("copiloto_historico")
+        .update({ resultado, salvo_em: agora, ...(idPacienteBody ? { paciente_id: idPacienteBody } : {}) })
+        .eq("id", historicoId).eq("user_id", auth.userId)
+      if (errUp) {
+        console.error("[api/copiloto salvar]", errUp.message)
+        return NextResponse.json({ error: "Não foi possível salvar na Praxis." }, { status: 500 })
+      }
+
+      const prontuario = typeof resultado.prontuario === "string" ? resultado.prontuario : ""
+      type MedxStatus = "enviado" | "ja_enviado" | "sem_paciente" | "sem_prontuario" | "erro"
+      let medx: MedxStatus
+      let medxEnviadoEm: string | null = (row.medx_enviado_em as string | null) ?? null
+
+      if (!prontuario) medx = "sem_prontuario"
+      else if (!idPaciente) medx = "sem_paciente"
+      else if (row.medx_enviado_em) medx = "ja_enviado"
+      else {
+        // Reserva o envio antes de chamar o MedX: dois cliques ou duas abas não gravam a evolução duas vezes.
+        const { data: reserva } = await sb
+          .from("copiloto_historico")
+          .update({ medx_enviado_em: agora, medx_erro: null })
+          .eq("id", historicoId).eq("user_id", auth.userId).is("medx_enviado_em", null)
+          .select("id")
+        if (!reserva || reserva.length === 0) medx = "ja_enviado"
+        else {
+          try {
+            const cliente = await getMedxClientForUser(auth.userId)
+            await cliente.inserirProntuario(prontuario, idPaciente)
+            medx = "enviado"
+            medxEnviadoEm = agora
+          } catch (e) {
+            medx = "erro"
+            await sb.from("copiloto_historico")
+              .update({ medx_enviado_em: null, medx_erro: errMsg(e).slice(0, 300) })
+              .eq("id", historicoId).eq("user_id", auth.userId)
+            captureAnthropicError(e, "/api/copiloto")
+            console.error("[api/copiloto salvar] MedX:", errMsg(e))
+          }
+        }
+      }
+
+      return NextResponse.json({ ok: true, praxis: true, medx, medx_enviado_em: medxEnviadoEm })
     }
 
     // action === "gerar"
@@ -220,10 +317,10 @@ Retorne um JSON com exatamente estas 7 chaves:
 
     const parsed = parseAIJson(clean.slice(start, end + 1))
 
-    // Save to history — non-blocking, never fails the response
+    // Save to history — never fails the response
+    let historicoId: string | null = null
     try {
-      const supabase = createSupabaseServerClient()
-      await supabase.from("copiloto_historico").insert({
+      const { data: ins, error: insErr } = await supabase.from("copiloto_historico").insert({
         user_id:         auth.userId,
         paciente_id:     body.pacienteId   ?? null,
         paciente_nome:   body.nomePaciente ?? null,
@@ -231,7 +328,11 @@ Retorne um JSON com exatamente estas 7 chaves:
         relato:          body.relato,
         dados_objetivos: body.dados ?? null,
         resultado:       parsed,
-      })
+      }).select("id").single()
+      if (insErr) throw insErr
+      historicoId = (ins?.id as string | undefined) ?? null
+      // O relato já virou consulta salva: o rascunho deixa de ser necessário.
+      await supabase.from("copiloto_rascunhos").delete().eq("user_id", auth.userId)
     } catch (saveErr) {
       captureAnthropicError(saveErr, "/api/copiloto")
       console.error("[api/copiloto] Falha ao salvar histórico:", saveErr)
@@ -291,7 +392,7 @@ Retorne um JSON com exatamente estas 7 chaves:
       })()
     }
 
-    return NextResponse.json(parsed)
+    return NextResponse.json(parsed && typeof parsed === "object" && !Array.isArray(parsed) ? { ...parsed, historico_id: historicoId } : parsed)
   } catch (e) {
     captureAnthropicError(e, "/api/copiloto")
     console.error("[api/copiloto]", errMsg(e))

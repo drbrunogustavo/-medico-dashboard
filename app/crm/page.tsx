@@ -852,7 +852,7 @@ export default function CRMPage() {
       <div className="flex-1 space-y-4 overflow-hidden px-4 pb-10 pt-4 md:px-10">
         {/* Quantos leads, quantos viraram pacientes, quanto vale o funil */}
         <Panel tone="dark" aria-label="Resumo do funil">
-          <div className="grid items-center gap-6 md:grid-cols-[auto_1fr]">
+          <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-[auto_1fr]">
             <Ring value={conversion} label={`${ativos} de ${total} viraram pacientes`} dark size={104} />
             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>

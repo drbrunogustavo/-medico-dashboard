@@ -97,7 +97,7 @@ export default function LandingPage() {
 
         <section aria-labelledby="areas">
           <h2 id="areas" className="mb-5 text-center text-[22px] font-semibold text-px-ink">O que você resolve em cada etapa</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {AREAS.map(a => (
               <Panel key={a.nome} as="article">
                 <p className="text-[13px] font-medium text-px-accent">{a.titulo}</p>
@@ -111,7 +111,7 @@ export default function LandingPage() {
         {depoimentos.length > 0 && (
           <section aria-labelledby="depoimentos">
             <h2 id="depoimentos" className="mb-5 text-center text-[22px] font-semibold text-px-ink">Quem usa</h2>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               {depoimentos.map(d => (
                 <Panel key={d.id} as="article" className="flex flex-col justify-between gap-4">
                   <blockquote className="text-[14px] leading-relaxed text-px-ink">{d.depoimento}</blockquote>

@@ -205,7 +205,7 @@ export default function ConsultorPage() {
         ) : undefined}
       />
 
-      <div className="grid gap-4 px-4 pb-10 md:px-10 lg:grid-cols-[250px_1fr]">
+      <div className="grid grid-cols-1 gap-4 px-4 pb-10 md:px-10 lg:grid-cols-[250px_1fr]">
         <div className="hidden space-y-4 lg:block">
           <Panel as="aside" className="p-4">
             <h2 className="mb-2 text-[13px] font-semibold text-px-ink">Perguntas rápidas</h2>

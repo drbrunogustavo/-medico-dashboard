@@ -112,7 +112,7 @@ function Sugestoes({ sugestoes, loading }: { sugestoes: SugestaoIA[]; loading: b
                   <p className="text-[14px] font-semibold text-px-ink">{s.titulo}</p>
                   <p className="mt-0.5 line-clamp-2 text-[13px] text-px-muted">{s.descricao}</p>
                 </div>
-                <Tag tone="neutral">{CATEGORIA_LABEL[s.categoria] ?? "Estratégia"}</Tag>
+                <span className="shrink-0"><Tag tone="neutral">{CATEGORIA_LABEL[s.categoria] ?? "Estratégia"}</Tag></span>
               </Link>
             </li>
           ))}
@@ -312,7 +312,7 @@ export default function DashboardPage() {
           <ErrorState compact message="Falha ao carregar as métricas. Verifique a conexão e tente de novo." onRetry={fetchExecMetrics} />
         ) : null}
 
-        <div className="grid gap-4 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           {/* Hoje: painel cinza */}
           <Panel tone="dark" aria-label="Hoje" className="lg:col-span-4">
             <h2 className="mb-4 text-[15px] font-semibold text-white">Hoje</h2>
@@ -346,7 +346,7 @@ export default function DashboardPage() {
           <Panel tone="light" aria-label="Primeiros passos">
             <BlockTitle>Primeiros passos</BlockTitle>
             <p className="mb-4 max-w-xl text-[14px] text-px-muted">Os números aparecem aqui assim que houver pacientes, leads ou consultas registrados.</p>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {[
                 { href: "/pacientes", t: "Cadastrar o primeiro paciente", s: "Comece pelo prontuário" },
                 { href: "/crm", t: "Adicionar um lead no CRM", s: "Registre quem chegou até você" },
@@ -360,7 +360,7 @@ export default function DashboardPage() {
             </div>
           </Panel>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <Panel tone="light" className="lg:col-span-4">
               <BlockTitle aside={<Link href="/crm" className="text-[13px] font-semibold text-px-accent underline-offset-4 hover:underline">CRM</Link>}>Leads por estágio</BlockTitle>
               {execLoading ? <Skeleton className="h-[170px]" /> : (execMetrics?.leads_por_estagio ?? []).length > 0 ? (
@@ -387,7 +387,7 @@ export default function DashboardPage() {
 
         <Alertas metrics={execMetrics} loading={execLoading} />
 
-        <div className="grid gap-4 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div className="lg:col-span-8"><Sugestoes sugestoes={sugestoesIA} loading={sugestoesLoad} /></div>
           <Panel tone="light" aria-label="Conteúdo" className="lg:col-span-4">
             <BlockTitle aside={<Link href="/pautas" className="text-[13px] font-semibold text-px-accent underline-offset-4 hover:underline">Pautas</Link>}>Conteúdo</BlockTitle>

@@ -175,7 +175,7 @@ function DepoimentoModal({ nps, onClose }: { nps: NPS; onClose: () => void }) {
         </PxButton>
 
         {result && (
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {campos.map(({ key, label }) => (
               <div key={key} className="space-y-2 rounded-px-card border border-px-line bg-white/50 p-4">
                 <div className="flex items-center justify-between">

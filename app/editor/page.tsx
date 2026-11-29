@@ -588,7 +588,7 @@ export default function EditorPage() {
 
         {/* ETAPA 2: ARQUIVOS */}
         {step === 2 && (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Panel as="section" className="space-y-3">
               <div className="flex items-baseline justify-between gap-2">
                 <h2 className="text-[15px] font-semibold text-px-ink">Vídeo principal</h2>
@@ -683,7 +683,7 @@ export default function EditorPage() {
 
         {/* ETAPA 3: TIMELINE E PREVIEW */}
         {step === 3 && (
-          <div className="grid items-start gap-4 md:grid-cols-[1fr_300px]">
+          <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[1fr_300px]">
             <div className="min-w-0 space-y-4">
               <Panel as="section" className="space-y-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">

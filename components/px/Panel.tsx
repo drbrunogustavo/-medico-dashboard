@@ -11,7 +11,7 @@ export function Panel({ tone = "light", as: Tag = "section", className, ...rest 
   return (
     <Tag
       className={cn(
-        "rounded-px-panel p-5 box-border",
+        "min-w-0 rounded-px-panel p-5 box-border",
         tone === "light" && "px-glass",
         tone === "strong" && "px-glass-strong shadow-[0_10px_30px_rgba(20,20,20,0.16)]",
         tone === "dark" && "px-dark",

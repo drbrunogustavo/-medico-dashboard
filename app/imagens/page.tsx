@@ -591,7 +591,7 @@ Distribua as headlines entre os 6 gatilhos.`,
                   {promptEditadoDiferente && <p className="text-[13px] text-px-muted">Este prompt foi editado por você e é o que será enviado para a geração.</p>}
                 </Panel>
 
-                <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
                   <PxButton fullWidth loading={loadingImage} disabled={loadingImage || loadingVariacoes || !promptAtual.trim()} onClick={gerarImagem}>
                     {loadingImage ? "Gerando a imagem" : `Gerar imagem com ${MODELOS[modelo].label}`}
                   </PxButton>

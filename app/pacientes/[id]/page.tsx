@@ -751,7 +751,7 @@ export default function PacienteDashboard() {
               )}
             </Secao>
 
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <EditorTexto titulo="Pendências" valor={pac.pendencias ?? ""} vazio="Exames pendentes, encaminhamentos, retorno." onSalvar={v => patch({ pendencias: v })} />
               <EditorTexto titulo="Protocolo ativo" valor={pac.protocolo_ativo ?? ""} vazio="Protocolo de tratamento em andamento." onSalvar={v => patch({ protocolo_ativo: v })} />
             </div>

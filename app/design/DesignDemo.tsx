@@ -28,7 +28,7 @@ export function DesignDemo() {
         <p className="text-[13px] font-medium text-px-muted">Conferência interna, não existe em produção</p>
         <h1 className="mt-1 text-[56px] font-semibold leading-none tracking-[-0.035em]">Sistema px</h1>
 
-        <div className="mt-8 grid gap-5 md:grid-cols-2">
+        <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2">
           <Panel>
             <h2 className="text-[15px] font-semibold">Botões</h2>
             <div className="mt-4 flex flex-wrap gap-3">

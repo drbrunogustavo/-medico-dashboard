@@ -3,7 +3,7 @@ import { checkAuth } from "@/lib/auth-check"
 import { AI_MODEL } from "@/lib/ai-config"
 import { captureAnthropicError } from "@/lib/anthropic"
 
-export const maxDuration = 60
+export const maxDuration = 300
 
 const URGENCIAS = ["AGORA", "EM BREVE", "PLANEJAMENTO"] as const
 const CONCORRENCIAS = ["Baixa", "Média", "Alta"] as const

@@ -16,7 +16,7 @@ function parseAIJson(text: string): any {
   if (m2) { try { return JSON.parse(m2[0]) } catch { /* continua */ } }
   throw new Error(`IA retornou resposta n\u00e3o parse\u00e1vel como JSON: ${text.slice(0, 120)}\u2026`)
 }
-export const maxDuration = 60
+export const maxDuration = 300
 
 
 type RadarType = "radar" | "reels" | "velocity" | "opportunities"

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { checkAuth } from "@/lib/auth-check"
 import { createSupabaseServerClient } from "@/lib/supabase-server"
-import { sendZapi } from "@/lib/zapi"
+import { sendZapiForUser } from "@/lib/zapi"
 import { erroInterno } from "@/lib/api-erro"
 
 function errMsg(e: unknown) { return e instanceof Error ? e.message : String(e) }
@@ -36,7 +36,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
       // Envia WhatsApp para o indicador
       const msg = `Olá, ${cur.indicador_nome}! 🎉\n\nSua indicação de ${cur.indicado_nome} realizou a consulta com o médico usuário.\n\nComo prometido, sua próxima consulta conosco será cortesia. 🙏\n\nObrigado pela confiança!\n— o médico usuário`
-      sendZapi(cur.indicador_telefone, msg).catch(console.error)
+      sendZapiForUser(auth.userId, cur.indicador_telefone, msg).catch(console.error)
     }
 
     if (body.cortesia_usada === true && !cur.cortesia_usada) {

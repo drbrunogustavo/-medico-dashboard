@@ -6,7 +6,7 @@ import { erroInterno } from "@/lib/api-erro"
 import { cifrarConfig, lerConfig, mascararConfig, mesclarSegredos, type ConfigIntegracao } from "@/lib/cripto-config"
 
 const CAMPOS: Record<string, string[]> = {
-  zapi: ["instance_id", "token"],
+  zapi: ["instance_id", "token", "client_token", "omni_secret"],
   instagram: ["page_id", "access_token"],
   stripe: ["secret_key", "webhook_secret"],
   resend: ["api_key", "from_email"],

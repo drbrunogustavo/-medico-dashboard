@@ -39,7 +39,7 @@ const erroBox = "rounded-px-card bg-px-danger-soft px-3 py-2 text-[13px] text-px
 
 const INTEGRACOES = [
   { id: "zapi", name: "Z-API e WhatsApp", desc: "Automação de mensagens e nutrição de leads",
-    fields: [{ key: "instance_id", label: "Instance ID", placeholder: "sua-instancia-123" }, { key: "token", label: "Token", placeholder: "Token da instância", secret: true }] },
+    fields: [{ key: "instance_id", label: "ID da instância (Z-API) ou ID do canal (Omni)", placeholder: "sua-instancia-123" }, { key: "token", label: "Token da instância ou do canal", placeholder: "Token", secret: true }, { key: "client_token", label: "Client-Token (só Z-API clássica, opcional)", placeholder: "Token de segurança da conta", secret: true }, { key: "omni_secret", label: "Chave secreta do Omni (só Omni)", placeholder: "Segurança, Credenciais de API", secret: true }] },
   { id: "instagram", name: "Instagram (Meta)", desc: "Análise de desempenho de posts e stories",
     fields: [{ key: "page_id", label: "Page ID", placeholder: "123456789" }, { key: "access_token", label: "Access Token", placeholder: "EAAB...", secret: true }] },
   { id: "stripe", name: "Stripe", desc: "Gestão de pagamentos e assinaturas",
@@ -51,7 +51,7 @@ const INTEGRACOES = [
 ] as const
 
 type IntegState = Record<string, Record<string, string>>
-interface ZapiTest { ok: boolean; connected?: boolean; smartphoneConnected?: boolean; error?: string }
+interface ZapiTest { ok: boolean; connected?: boolean; smartphoneConnected?: boolean; semStatus?: boolean; error?: string }
 
 function TabIntegracoes() {
   const [values, setValues] = useState<IntegState>({})
@@ -112,7 +112,7 @@ function TabIntegracoes() {
 
   return (
     <div className="space-y-3">
-      <p className="text-[13px] text-px-muted">O estado de cada conexão vem das variáveis do servidor. Salvar credenciais aqui não altera esse estado.</p>
+      <p className="text-[13px] text-px-muted">O selo mostra se há credenciais no servidor ou salvas aqui. Z-API e MedX usam o que você salvar nesta tela. Stripe, Resend e Instagram usam só as variáveis do servidor.</p>
       {INTEGRACOES.map(integ => (
         <Panel as="section" key={integ.id} className="space-y-4">
           <div className="flex items-start justify-between gap-3">
@@ -142,10 +142,12 @@ function TabIntegracoes() {
           </div>
           {msg[integ.id] && <p role={msg[integ.id].ok ? "status" : "alert"} className={msg[integ.id].ok ? "text-[13px] text-px-ok" : erroBox}>{msg[integ.id].texto}</p>}
           {integ.id === "zapi" && zapi && (
-            <p role="status" className={`rounded-px-card px-3 py-2 text-[13px] ${zapi.ok && zapi.connected ? "bg-px-ok-soft text-px-ok" : zapi.ok ? "bg-px-warn-soft text-px-warn" : "bg-px-danger-soft text-px-danger"}`}>
-              {zapi.ok && zapi.connected
+            <p role="status" className={`rounded-px-card px-3 py-2 text-[13px] ${zapi.ok && (zapi.connected || zapi.semStatus) ? "bg-px-ok-soft text-px-ok" : zapi.ok ? "bg-px-warn-soft text-px-warn" : "bg-px-danger-soft text-px-danger"}`}>
+              {zapi.ok && zapi.semStatus
+                ? "Credenciais aceitas. O Omni não informa o estado do WhatsApp Web aqui: confirme enviando uma mensagem de teste."
+                : zapi.ok && zapi.connected
                 ? `WhatsApp conectado, ${zapi.smartphoneConnected ? "smartphone pareado" : "smartphone não detectado"}.`
-                : zapi.ok ? "Instância encontrada, mas o WhatsApp está desconectado. Escaneie o QR code no painel da Z-API."
+                : zapi.ok ? "Instância encontrada, mas o WhatsApp está desconectado. Escaneie o QR code no painel."
                 : zapi.error ?? "Erro desconhecido"}
             </p>
           )}

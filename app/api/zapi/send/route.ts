@@ -1,51 +1,32 @@
 import { NextRequest, NextResponse } from "next/server"
 import { checkAuth } from "@/lib/auth-check"
 import { erroInterno } from "@/lib/api-erro"
+import { enviarTextoZapi, getZapiCredsForUser } from "@/lib/zapi"
 
 export async function POST(req: NextRequest) {
   const auth = await checkAuth()
   if (!auth.authenticated) return auth.response
 
-  const instanceId = process.env.ZAPI_INSTANCE_ID
-  const token      = process.env.ZAPI_TOKEN
-
-  if (!instanceId || !token) {
+  const creds = await getZapiCredsForUser(auth.userId)
+  if (!creds) {
     return NextResponse.json(
-      { error: "Z-API não configurada. Adicione ZAPI_INSTANCE_ID e ZAPI_TOKEN nas variáveis de ambiente do Vercel." },
+      { error: "WhatsApp não configurado. Preencha a Z-API em Configurações, Integrações." },
       { status: 503 }
     )
   }
 
-  const body = await req.json() as { phone?: string; message?: string }
-  const { phone, message } = body
+  const body = await req.json().catch(() => null) as { phone?: string; message?: string } | null
+  const phone   = body?.phone
+  const message = body?.message
 
   if (!phone?.trim() || !message?.trim()) {
     return NextResponse.json({ error: "phone e message são obrigatórios" }, { status: 400 })
   }
 
-  // Remove tudo que não é dígito; Z-API espera só números com DDI
-  const phoneNormalized = phone.replace(/\D/g, "")
-
   try {
-    const res = await fetch(
-      `https://api.z-api.io/instances/${instanceId}/token/${token}/send-text`,
-      {
-        method:  "POST",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ phone: phoneNormalized, message }),
-      }
-    )
-
-    const data = await res.json() as { message?: string; zaapId?: string }
-
-    if (!res.ok) {
-      return NextResponse.json(
-        { error: data.message ?? `Erro Z-API: ${res.status}` },
-        { status: res.status }
-      )
-    }
-
-    return NextResponse.json({ success: true, zaapId: data.zaapId })
+    const r = await enviarTextoZapi(creds, phone, message)
+    if (!r.ok) return NextResponse.json({ error: r.error ?? "Não foi possível enviar a mensagem." }, { status: 502 })
+    return NextResponse.json({ success: true, zaapId: r.id })
   } catch (e) {
     console.error("[api/zapi/send]", e)
     return erroInterno("[zapi/send]", e)

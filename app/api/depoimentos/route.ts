@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { checkAuth } from "@/lib/auth-check"
-import { sendZapi } from "@/lib/zapi"
+import { sendZapiForUser } from "@/lib/zapi"
 import { AI_MODEL } from "@/lib/ai-config"
 import { getAnthropicClient, captureAnthropicError } from "@/lib/anthropic"
 import { erroInterno } from "@/lib/api-erro"
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
   if (body.action === "enviar_aprovacao") {
     if (!body.paciente_telefone) return NextResponse.json({ error: "telefone obrigatório" }, { status: 400 })
     const msg = `Olá, ${body.paciente_nome}! 😊\n\nCriamos um depoimento baseado na sua avaliação. Antes de usar, gostaríamos da sua aprovação:\n\n"${body.comentario}"\n\nPode confirmar o uso? Responda SIM ou NÃO.\n\nObrigado!\n— o médico usuário`
-    const { ok, error } = await sendZapi(body.paciente_telefone, msg)
+    const { ok, error } = await sendZapiForUser(auth.userId, body.paciente_telefone, msg)
     if (!ok) return NextResponse.json({ error }, { status: 500 })
     return NextResponse.json({ ok: true })
   }

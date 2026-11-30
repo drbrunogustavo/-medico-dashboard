@@ -1,7 +1,6 @@
-import { lerConfig } from "@/lib/cripto-config"
 import { NextResponse } from "next/server"
 import { checkAuth } from "@/lib/auth-check"
-import { createSupabaseServerClient } from "@/lib/supabase-server"
+import { getZapiCredsForUser, zapiAlvo } from "@/lib/zapi"
 
 interface ZapiStatusResponse {
   connected?:            boolean
@@ -17,37 +16,26 @@ export async function POST() {
   const auth = await checkAuth()
   if (!auth.authenticated) return auth.response
 
-  const supabase = createSupabaseServerClient()
-
-  // Prefer user-stored credentials; fall back to env vars
-  const { data } = await supabase
-    .from("integracoes_usuario")
-    .select("config")
-    .eq("user_id", auth.userId)
-    .eq("tipo", "zapi")
-    .eq("ativo", true)
-    .maybeSingle()
-
-  const cfg        = lerConfig(data?.config) as { instance_id?: string; token?: string }
-  const instanceId = cfg.instance_id ?? process.env.ZAPI_INSTANCE_ID
-  const token      = cfg.token       ?? process.env.ZAPI_TOKEN
-
-  if (!instanceId || !token) {
+  const creds = await getZapiCredsForUser(auth.userId)
+  if (!creds) {
     return NextResponse.json({
       ok: false,
-      error: "Credenciais Z-API não configuradas. Insira Instance ID e Token e salve.",
+      error: "Credenciais não configuradas. Preencha o ID e o token, salve e teste de novo.",
     })
   }
 
   try {
-    const res = await fetch(
-      `https://api.z-api.io/instances/${instanceId}/token/${token}/status`,
-      { method: "GET", headers: { "Content-Type": "application/json" } }
-    )
+    const alvo = zapiAlvo(creds, "status")
+    const res = await fetch(alvo.url, { method: "GET", headers: alvo.headers })
 
     if (!res.ok) {
       const text = await res.text().catch(() => `HTTP ${res.status}`)
-      return NextResponse.json({ ok: false, error: `Z-API retornou ${res.status}: ${text.slice(0, 200)}` })
+      // O Omni não informa o status do WhatsApp Web pela camada de compatibilidade (422).
+      // Essa resposta só vem depois de aceitar a chave e achar o canal, então as credenciais estão certas.
+      if (alvo.omni && res.status === 422 && /not available/i.test(text)) {
+        return NextResponse.json({ ok: true, semStatus: true })
+      }
+      return NextResponse.json({ ok: false, error: `${alvo.omni ? "Omni" : "Z-API"} retornou ${res.status}: ${text.slice(0, 200)}` })
     }
 
     const data = await res.json() as ZapiStatusResponse
@@ -56,6 +44,7 @@ export async function POST() {
 
     return NextResponse.json({ ok: true, connected, smartphoneConnected })
   } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) })
+    console.error("[zapi-test]", e)
+    return NextResponse.json({ ok: false, error: "Não foi possível falar com o servidor de WhatsApp." })
   }
 }

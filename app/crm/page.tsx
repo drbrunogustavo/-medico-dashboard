@@ -84,7 +84,7 @@ function fmtPhone(v: string) {
 // ── Cartão do lead (visual puro, sem hooks: serve também ao DragOverlay) ───────
 
 function LeadCardContent({
-  lead, onExpand, onMoveStage, isDragOverlay = false, isDragging = false, hasNurturing = false,
+  lead, onExpand, onMoveStage, onDelete, deleting = false, isDragOverlay = false, isDragging = false, hasNurturing = false,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   dragListeners,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -93,6 +93,8 @@ function LeadCardContent({
   lead: Lead
   onExpand: (l: Lead) => void
   onMoveStage?: (leadId: string, newEstagio: string) => void
+  onDelete?: (leadId: string) => void
+  deleting?: boolean
   isDragOverlay?: boolean
   isDragging?: boolean
   hasNurturing?: boolean
@@ -102,6 +104,7 @@ function LeadCardContent({
   dragAttributes?: Record<string, any>
 }) {
   const [showMoveMenu, setShowMoveMenu] = useState(false)
+  const [confirmDel, setConfirmDel] = useState(false)
   const otherCols = COLUMNS.filter(c => c.id !== lead.estagio)
   const isActive  = isDragging || isDragOverlay
 
@@ -163,17 +166,29 @@ function LeadCardContent({
             </a>
           )}
 
-          {onMoveStage && !isDragOverlay && (
+          {(onMoveStage || onDelete) && !isDragOverlay && (
             <div>
-              {!showMoveMenu ? (
-                <button
-                  type="button"
-                  onClick={e => { e.stopPropagation(); setShowMoveMenu(true) }}
-                  className="mt-1.5 flex items-center gap-1 text-[12.5px] font-medium text-px-muted hover:text-px-ink"
-                >
-                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /> Mover para
-                </button>
-              ) : (
+              {confirmDel ? (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[12.5px] font-medium text-px-ink">Excluir este lead?</span>
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={e => { e.stopPropagation(); onDelete?.(lead.id) }}
+                    className="rounded-full bg-px-danger px-2.5 py-1 text-[12px] font-medium text-white disabled:opacity-60"
+                  >
+                    {deleting ? "Excluindo" : "Excluir"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={e => { e.stopPropagation(); setConfirmDel(false) }}
+                    className="rounded-full bg-px-ink/[0.08] px-2.5 py-1 text-[12px] font-medium text-px-ink hover:bg-px-ink/15"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              ) : showMoveMenu && onMoveStage ? (
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   {otherCols.map(col => (
                     <button
@@ -189,6 +204,28 @@ function LeadCardContent({
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
+              ) : (
+                <div className="mt-1.5 flex items-center justify-between gap-2">
+                  {onMoveStage && (
+                    <button
+                      type="button"
+                      onClick={e => { e.stopPropagation(); setShowMoveMenu(true) }}
+                      className="flex items-center gap-1 text-[12.5px] font-medium text-px-muted hover:text-px-ink"
+                    >
+                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /> Mover para
+                    </button>
+                  )}
+                  {onDelete && (
+                    <button
+                      type="button"
+                      onClick={e => { e.stopPropagation(); setConfirmDel(true) }}
+                      className="flex items-center gap-1 text-[12.5px] font-medium text-px-muted hover:text-px-danger"
+                      aria-label={`Excluir ${lead.nome}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Excluir
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -201,11 +238,13 @@ function LeadCardContent({
 // ── Cartão arrastável ─────────────────────────────────────────────────────────
 
 function LeadCard({
-  lead, onExpand, onMoveStage, hasNurturing = false,
+  lead, onExpand, onMoveStage, onDelete, deleting = false, hasNurturing = false,
 }: {
   lead: Lead
   onExpand: (l: Lead) => void
   onMoveStage?: (leadId: string, newEstagio: string) => void
+  onDelete?: (leadId: string) => void
+  deleting?: boolean
   hasNurturing?: boolean
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: lead.id })
@@ -213,7 +252,7 @@ function LeadCard({
 
   return (
     <div ref={setNodeRef} style={style}>
-      <LeadCardContent lead={lead} onExpand={onExpand} onMoveStage={onMoveStage} isDragging={isDragging} hasNurturing={hasNurturing} dragListeners={listeners} dragAttributes={attributes} />
+      <LeadCardContent lead={lead} onExpand={onExpand} onMoveStage={onMoveStage} onDelete={onDelete} deleting={deleting} isDragging={isDragging} hasNurturing={hasNurturing} dragListeners={listeners} dragAttributes={attributes} />
     </div>
   )
 }
@@ -221,7 +260,7 @@ function LeadCard({
 // ── Coluna do kanban (área de soltar) ─────────────────────────────────────────
 
 function KanbanColumn({
-  col, leads, onExpand, onAddLead, nurturingMap, onMoveStage, quickAddNode,
+  col, leads, onExpand, onAddLead, nurturingMap, onMoveStage, onDelete, deleting = false, quickAddNode,
 }: {
   col: typeof COLUMNS[number]
   leads: Lead[]
@@ -229,6 +268,8 @@ function KanbanColumn({
   onAddLead: (estagio: string) => void
   nurturingMap: Record<string, boolean>
   onMoveStage: (leadId: string, newEstagio: string) => void
+  onDelete: (leadId: string) => void
+  deleting?: boolean
   quickAddNode?: React.ReactNode
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: col.id })
@@ -265,7 +306,7 @@ function KanbanColumn({
           </p>
         )}
         {leads.map(lead => (
-          <LeadCard key={lead.id} lead={lead} onExpand={onExpand} onMoveStage={onMoveStage} hasNurturing={nurturingMap[lead.id] === true} />
+          <LeadCard key={lead.id} lead={lead} onExpand={onExpand} onMoveStage={onMoveStage} onDelete={onDelete} deleting={deleting} hasNurturing={nurturingMap[lead.id] === true} />
         ))}
       </div>
     </div>
@@ -902,6 +943,8 @@ export default function CRMPage() {
                   onAddLead={stage => { setNewEstagio(stage); setShowNew(true) }}
                   nurturingMap={nurturingMap}
                   onMoveStage={handleMoveStage}
+                  onDelete={deleteLead}
+                  deleting={deleting}
                   quickAddNode={col.id === "novo" ? (
                     <div className="mb-2 flex gap-1.5">
                       <PxInput
